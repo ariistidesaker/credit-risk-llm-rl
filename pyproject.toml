@@ -1,0 +1,77 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "creditrl"
+version = "0.1.0"
+description = "Modélisation dynamique du risque de crédit : Frozen LLM + Deep Reinforcement Learning"
+readme = "README.md"
+requires-python = ">=3.12"
+# Socle minimal : suffit pour la configuration, les manifestes,
+# le générateur de données synthétiques et la CLI (Phase 0).
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyarrow>=15",
+    "PyYAML>=6",
+    "typer>=0.12",
+    "pydantic>=2",
+    # Phase 2 : collecte et extraction du Beige Book
+    "beautifulsoup4>=4.12",
+    "requests>=2.32",
+]
+
+[project.optional-dependencies]
+# Socle Deep Learning commun au module LLM et aux agents.
+# Sous Linux/WSL, torch est pris sur l'index CUDA 12.8 (voir [tool.uv.sources]).
+torch = ["torch>=2.7"]
+scoring = [
+    "scikit-learn>=1.5",
+    "xgboost>=2.0",
+    "scipy>=1.13",
+    "statsmodels>=0.14",
+    "matplotlib>=3.9",
+    "joblib>=1.4",
+]
+llm = [
+    "torch>=2.7",
+    "transformers>=4.51",
+    "sentence-transformers>=3.0",
+    "accelerate>=0.30",
+    "beautifulsoup4>=4.12",
+    "requests>=2.32",
+]
+rl = [
+    "torch>=2.7",
+    "gymnasium>=1.0",
+    "torchrl",
+    "tensordict",
+]
+api = [
+    "fastapi>=0.110",
+    "uvicorn>=0.30",
+]
+dev = [
+    "pytest>=8",
+]
+all = ["creditrl[scoring,llm,rl,api,dev]"]
+
+[project.scripts]
+creditrl = "creditrl.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/creditrl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+# PyTorch compilé pour CUDA 12.8 : obligatoire pour la RTX 5080 (Blackwell).
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]

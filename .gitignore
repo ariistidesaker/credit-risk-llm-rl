@@ -1,0 +1,25 @@
+# Données et artefacts : jamais versionnés (volumineux, régénérables).
+# « dossier/* » (et non « dossier/ ») pour pouvoir garder les .gitkeep.
+data/*
+!data/.gitkeep
+artifacts/*
+!artifacts/.gitkeep
+creditrl.lock
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Divers
+.env
+.DS_Store
+.ipynb_checkpoints/

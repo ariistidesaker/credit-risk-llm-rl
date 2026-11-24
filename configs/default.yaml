@@ -1,0 +1,92 @@
+# Configuration de référence : données réelles.
+# Les valeurs reprennent les choix décrits dans le mémoire (chapitres 5 à 7).
+seed: 0
+
+paths:
+  root: .                      # les chemins relatifs ci-dessous partent d'ici
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  artifacts: artifacts
+
+data:
+  synthetic: false
+  origination_years: [2005, 2006, 2007, 2008, 2009, 2010, 2011]
+  loans_per_year: 20000        # tirés parmi les 50 000 des fichiers échantillons
+  observation_end: "2015-12"   # dernier mois de performance utilisé
+  split:
+    train_end: "2010-12"
+    val_end: "2012-12"
+    test_end: "2015-12"
+  default_dpd_months: 3        # défaut = retard d'au moins 90 jours
+  label_horizon: 12            # étiquette y_pd12 : défaut dans les 12 mois suivants
+  lgd_fallback: 0.35           # utilisé SEULEMENT si aucune perte observée en apprentissage (consigné au manifeste)
+
+text:
+  beigebook_years: [2004, 2015]
+  beigebook_collect: true      # false : seulement le dossier de dépôt manuel (aucune requête réseau)
+  beigebook_delay_s: 1.0       # délai entre deux requêtes au site de la Réserve fédérale
+  beigebook_min_words: 150     # sous ce seuil, le document est signalé dans le manifeste
+  segment_words: 350
+  overlap_words: 50
+  embedder: BAAI/bge-m3
+  embedder_alt: Qwen/Qwen3-Embedding-0.6B   # comparaison (Phase 4)
+  generator: Qwen/Qwen3-4B-Instruct-2507
+  prompt_version: v1
+  max_retries: 2
+  pca_dim: 32                  # choisi sur la validation parmi pca_dim_grid
+  pca_dim_grid: [16, 32, 64]
+  annotation_sample: 150
+
+env:
+  horizon: 24
+  min_loan_age: 3
+  info_lag: 2
+  enhanced_monitoring_months: 3
+  costs:                       # en dollars
+    a1_monthly: 25
+    a2: 50
+    a3: 100
+    a4: 1000
+    late_detection: 200
+  a3_signal: {horizon: 3, sensitivity: 0.7, fpr: 0.05}
+  a4_effect: {p_cure: 0.30, lgd_reduction: 0.25, duration: 12}
+  reward_weights: [1.0, 1.0, 1.0, 1.0]
+  reward_scale: 1.0e-4
+
+ppo:
+  lr: 3.0e-4
+  gamma: 0.99
+  lmbda: 0.95
+  clip_epsilon: 0.2
+  frames_per_batch: 2048
+  epochs: 10
+  minibatch_size: 64
+  critic_coeff: 0.5
+  entropy_coeff: 0.01
+  max_grad_norm: 0.5
+  hidden: [64, 64]
+  total_frames: 2000000
+  n_envs: 8
+  eval_every: 10
+  n_val_scenarios: 5000
+  seeds: [0, 1, 2, 3, 4]
+  tuning:
+    total_frames: 400000
+    entropy_coeff: [0.0, 0.001, 0.01]
+    lmbda: [0.90, 0.95]
+    reward_shaping: [false, true]
+
+dqn:
+  hidden: [64, 64]
+  buffer_size: 100000
+  tau: 0.005
+  eps_start: 1.0
+  eps_end: 0.05
+  total_frames: 2000000
+  seeds: [0, 1, 2, 3, 4]
+
+evaluation:
+  n_test_scenarios: 20000
+  bootstrap: 10000
+  alpha: 0.05

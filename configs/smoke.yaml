@@ -1,0 +1,33 @@
+# Test de bout en bout sur données synthétiques (quelques minutes).
+# AUCUN résultat du mémoire ne doit provenir de cette configuration.
+inherits: default.yaml
+
+paths:                         # dossiers séparés : jamais de mélange avec les données réelles
+  raw: data/smoke/raw
+  interim: data/smoke/interim
+  processed: data/smoke/processed
+  artifacts: artifacts/smoke
+
+data:
+  synthetic: true
+  loans_per_year: 300
+
+text:
+  embedder: tfidf              # substituts légers des modèles de langage
+  embedder_alt: null
+  generator: lexical_rules
+  annotation_sample: 20
+
+ppo:
+  total_frames: 20000
+  n_val_scenarios: 200
+  seeds: [0]
+  tuning: {total_frames: 5000}
+
+dqn:
+  total_frames: 20000
+  seeds: [0]
+
+evaluation:
+  n_test_scenarios: 500
+  bootstrap: 200
