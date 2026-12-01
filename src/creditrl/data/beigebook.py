@@ -305,17 +305,21 @@ def list_reports(year_html: bytes | str, year: int) -> list[ReportRef]:
     """Rapports de l'année ``year`` listés sur sa page d'archive."""
     refs: dict[str, ReportRef] = {}
     for link in _soup(year_html).find_all("a", href=True):
-        url = urljoin(BASE_URL + "/", link["href"].strip())
+        href = link.get("href")
+        if not isinstance(href, str):  # attribut multivalué : jamais un lien de rapport
+            continue
+        url = urljoin(BASE_URL + "/", href.strip())
         path = urlparse(url).path
         if match := OLD_REPORT_RE.search(path):
             if int(match.group(1)) == year:
-                pub = datetime.strptime(match.group(2), "%Y%m%d").date()
-                refs[url] = ReportRef(url, "old", pub)
+                old_date = datetime.strptime(match.group(2), "%Y%m%d").date()
+                refs[url] = ReportRef(url, "old", old_date)
         elif match := NEW_REPORT_RE.search(path):
             stamp = match.group(1)
             if int(stamp[:4]) == year:
-                pub = datetime.strptime(stamp, "%Y%m%d").date() if len(stamp) == 8 else None
-                refs[url] = ReportRef(url, "new", pub)
+                # Adresse AAAAMM : jour inconnu, lu plus tard dans le titre de la page.
+                new_date = datetime.strptime(stamp, "%Y%m%d").date() if len(stamp) == 8 else None
+                refs[url] = ReportRef(url, "new", new_date)
     return sorted(refs.values(), key=lambda r: (r.pub_date or date.min, r.url))
 
 

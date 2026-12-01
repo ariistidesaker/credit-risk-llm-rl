@@ -23,6 +23,7 @@ Sorties (``<paths.interim>``) : ``loans.parquet`` (une ligne par prêt) et
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -103,29 +104,35 @@ def yyyymm_to_t(values: pd.Series) -> pd.Series:
     return t.where(month.between(1, 12))
 
 
-def _read_fields(path: Path, fields: dict[str, int], columns: tuple[str, ...], chunksize: int | None = None):
-    """Lit les colonnes demandées par position, en texte, sans interpréter les valeurs."""
-    positions = sorted(fields[name] for name in columns)
-    names = {fields[name]: name for name in columns}
-    reader = pd.read_csv(
-        path,
-        sep=layout.SEPARATOR,
-        header=None,
-        usecols=positions,
-        dtype=str,
-        keep_default_na=False,
-        na_filter=False,
-        engine="c",
-        chunksize=chunksize,
-    )
+# Lecture par position de champ, en texte, sans interpréter les valeurs
+# (les codes de valeurs manquantes sont traités ensuite, explicitement).
+_CSV_OPTIONS: dict[str, Any] = {
+    "sep": layout.SEPARATOR, "header": None, "dtype": str,
+    "keep_default_na": False, "na_filter": False, "engine": "c",
+}  # fmt: skip
 
-    def rename(df: pd.DataFrame) -> pd.DataFrame:
-        df = df.rename(columns=names)
-        return df.apply(lambda col: col.str.strip())
 
-    if chunksize is None:
-        return rename(reader)
-    return (rename(chunk) for chunk in reader)
+def _usecols(fields: dict[str, int], columns: tuple[str, ...]) -> tuple[list[int], dict[int, str]]:
+    return sorted(fields[name] for name in columns), {fields[name]: name for name in columns}
+
+
+def _clean_names(df: pd.DataFrame, names: dict[int, str]) -> pd.DataFrame:
+    df = df.rename(columns=names)
+    return df.apply(lambda col: col.str.strip())
+
+
+def _read_fields(path: Path, fields: dict[str, int], columns: tuple[str, ...]) -> pd.DataFrame:
+    positions, names = _usecols(fields, columns)
+    return _clean_names(pd.read_csv(path, usecols=positions, **_CSV_OPTIONS), names)
+
+
+def _read_fields_by_chunks(
+    path: Path, fields: dict[str, int], columns: tuple[str, ...], chunksize: int
+) -> Iterator[pd.DataFrame]:
+    positions, names = _usecols(fields, columns)
+    with pd.read_csv(path, usecols=positions, chunksize=chunksize, **_CSV_OPTIONS) as reader:
+        for chunk in reader:
+            yield _clean_names(chunk, names)
 
 
 def read_origination(path: Path) -> pd.DataFrame:
@@ -135,7 +142,7 @@ def read_origination(path: Path) -> pd.DataFrame:
 def read_performance(path: Path, loan_ids: set[str] | None = None) -> pd.DataFrame:
     """Lit le fichier mensuel par blocs, en ne gardant que les prêts demandés."""
     parts = []
-    for chunk in _read_fields(path, layout.PERFORMANCE_FIELDS, PERFORMANCE_COLUMNS, PERFORMANCE_CHUNK_ROWS):
+    for chunk in _read_fields_by_chunks(path, layout.PERFORMANCE_FIELDS, PERFORMANCE_COLUMNS, PERFORMANCE_CHUNK_ROWS):
         if loan_ids is not None:
             chunk = chunk[chunk["loan_seq_number"].isin(loan_ids)]
         parts.append(chunk)
@@ -157,7 +164,8 @@ def clean_origination(raw: pd.DataFrame, orig_year: int) -> pd.DataFrame:
             df[col] = values.where(~missing)
         if col in layout.MISSING_CODES:
             df[f"is_missing_{col}"] = df[col].isna().astype("int8")
-    df["property_state"] = raw["property_state"].str.upper().replace("", np.nan)
+    state = raw["property_state"].str.upper()
+    df["property_state"] = state.mask(state.eq(""))  # vide → manquant
     df["district"] = df["property_state"].map(STATE_TO_DISTRICT).astype("Int8")
     df["first_payment_t"] = yyyymm_to_t(raw["first_payment_date"]).astype("Int32")
     return df
@@ -291,7 +299,7 @@ def label_default_horizon(panel: pd.DataFrame, events: pd.DataFrame, horizon: in
     window_end = bounds.window_end(panel["split"].reset_index(drop=True))
     outcome, event_t = info["outcome"], info["event_t"]
     is_event = panel["is_event"].reset_index(drop=True).astype(bool)
-    horizon_end = t + horizon
+    horizon_end = t + float(horizon)
 
     default_in_h = outcome.eq(DEFAULT) & (event_t > t) & (event_t <= horizon_end)
     censored_before = outcome.eq(CENSORED) & (event_t <= horizon_end)
@@ -383,7 +391,7 @@ def _statistics(loans: pd.DataFrame, panel: pd.DataFrame, bounds: SplitBounds) -
     by_cohort = (
         loans.groupby("orig_year")["outcome"]
         .value_counts(normalize=True)
-        .unstack(fill_value=0.0)
+        .unstack(fill_value=0)
         .round(4)
     )
     by_split = {}

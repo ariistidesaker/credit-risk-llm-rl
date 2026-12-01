@@ -32,10 +32,16 @@ text:
   embedder: BAAI/bge-m3
   embedder_alt: Qwen/Qwen3-Embedding-0.6B   # comparaison (Phase 4)
   generator: Qwen/Qwen3-4B-Instruct-2507
-  prompt_version: v1
-  max_retries: 2
-  pca_dim: 32                  # choisi sur la validation parmi pca_dim_grid
-  pca_dim_grid: [16, 32, 64]
+  # La version de la consigne est fixée dans le code (llm/schema.py, PROMPT_VERSION)
+  # et inscrite dans chaque manifeste ; la changer invalide le cache d'extraction.
+  max_retries: 2               # relances après une sortie JSON invalide
+  max_new_tokens: 1536         # ~8 signaux par segment × ~100 jetons ; trop bas = JSON tronqué = échec
+  extract_batch_size: 8        # segments générés en parallèle
+  embed_batch_size: 32
+  device: auto                 # auto : GPU CUDA s'il est disponible
+  dtype: bfloat16              # demi-précision du modèle génératif (~8 Go pour 4 milliards de paramètres)
+  pca_dim: 32                  # choisi sur la validation parmi pca_dim_grid (Phase 6)
+  pca_dim_grid: [16, 32, 64]   # l'étape text conserve max(pca_dim_grid) composantes
   annotation_sample: 150
 
 env:

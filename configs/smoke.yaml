@@ -13,7 +13,7 @@ data:
   loans_per_year: 300
 
 text:
-  embedder: tfidf              # substituts légers des modèles de langage
+  embedder: hashing-tf         # substituts légers des modèles de langage (aucun modèle à télécharger)
   embedder_alt: null
   generator: lexical_rules
   annotation_sample: 20

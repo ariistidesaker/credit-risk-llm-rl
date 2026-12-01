@@ -69,7 +69,7 @@ _STEPS = (
     Step("synth", "0", "Génère les données synthétiques de test (configuration smoke)", _lazy("creditrl.data.synthetic")),
     Step("prepare", "1", "Lit Freddie Mac : panel mensuel, issues des prêts, découpage", _lazy("creditrl.data.freddie")),
     Step("beigebook", "2", "Collecte et découpe les rapports du Beige Book par district", _lazy("creditrl.data.beigebook")),
-    Step("text", "3", "Segmentation, embeddings, extraction et quantification des signaux", _not_implemented("3")),
+    Step("text", "3", "Segmentation, embeddings, extraction et quantification des signaux", _lazy("creditrl.llm.step")),
     Step("features", "5", "Construit la table multimodale prêt x mois et les étiquettes", _not_implemented("5")),
     Step("pd", "6", "Entraîne les modèles de probabilité de défaut (test de H1)", _not_implemented("6")),
     Step("baselines", "8", "Règle les seuils des stratégies de référence R2 et R3", _not_implemented("8")),

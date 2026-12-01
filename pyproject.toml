@@ -25,7 +25,10 @@ dependencies = [
 [project.optional-dependencies]
 # Socle Deep Learning commun au module LLM et aux agents.
 # Sous Linux/WSL, torch est pris sur l'index CUDA 12.8 (voir [tool.uv.sources]).
-torch = ["torch>=2.7"]
+# torch 2.11 partout : c'est la dernière version publiée pour CUDA 12.8, et
+# TorchRL/TensorDict 0.15 exigent torch >= 2.11 (paquets compilés pour lui).
+# Même version sur Mac et sur WSL : pas de comportement différent entre machines.
+torch = ["torch>=2.11,<2.12"]
 scoring = [
     "scikit-learn>=1.5",
     "xgboost>=2.0",
@@ -35,7 +38,7 @@ scoring = [
     "joblib>=1.4",
 ]
 llm = [
-    "torch>=2.7",
+    "torch>=2.11,<2.12",
     "transformers>=4.51",
     "sentence-transformers>=3.0",
     "accelerate>=0.30",
@@ -43,10 +46,10 @@ llm = [
     "requests>=2.32",
 ]
 rl = [
-    "torch>=2.7",
+    "torch>=2.11,<2.12",
     "gymnasium>=1.0",
-    "torchrl",
-    "tensordict",
+    "torchrl>=0.15,<0.16",
+    "tensordict>=0.15.2,<0.16",
 ]
 api = [
     "fastapi>=0.110",
@@ -54,6 +57,10 @@ api = [
 ]
 dev = [
     "pytest>=8",
+    # Annotations de type pour Mypy (bibliothèques qui n'en fournissent pas elles-mêmes)
+    "pandas-stubs",
+    "types-PyYAML",
+    "types-requests",
 ]
 all = ["creditrl[scoring,llm,rl,api,dev]"]
 

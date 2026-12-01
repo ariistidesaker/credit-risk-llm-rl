@@ -13,9 +13,25 @@ créé **hors du dépôt**, dans `~/.venvs/` (voir l'encadré macOS ci-dessous) 
 ```bash
 uv venv --python 3.12 ~/.venvs/credit-llm-drl
 source ~/.venvs/credit-llm-drl/bin/activate
-uv pip install -e '.[dev]'           # socle + tests (Phase 0)
-uv pip install -e '.[all]'           # tout : scoring, LLM, RL, API
+
+# Linux / WSL (machine GPU) : versions exactes, torch CUDA 12.8
+uv pip install -r requirements.txt
+# macOS : même liste, sans l'index CUDA (inutile, et interrogé pour chaque paquet)
+brew install libomp                  # OpenMP, requis par XGBoost sur macOS
+grep -v '^--extra-index-url' requirements.txt > /tmp/requirements-macos.txt
+uv pip install -r /tmp/requirements-macos.txt   # connexion lente : UV_HTTP_TIMEOUT=600
+
+uv pip install -e . --no-deps        # le projet lui-même, en mode éditable
 ```
+
+`requirements.txt` fige les **versions exactes** de toutes les dépendances
+(liste de l'annexe C), pour macOS et Linux à la fois. Il se régénère avec
+`./scripts/lock_requirements.sh` après toute modification des dépendances de
+`pyproject.toml`. PyTorch est fixé à 2.11 sur toutes les machines : dernière
+version publiée pour CUDA 12.8, et version attendue par TorchRL 0.15.
+
+Installation partielle possible, sans versions figées : `uv pip install -e '.[dev]'`
+(socle et tests seulement).
 
 Sous Linux/WSL, `torch` est installé depuis l'index PyTorch **CUDA 12.8**
 (voir `[tool.uv.sources]` dans `pyproject.toml`) : c'est obligatoire pour la
@@ -68,6 +84,35 @@ creditrl all -c configs/smoke.yaml --set data.loans_per_year=50   # surcharge
 Les étapes pas encore développées sont marquées « à faire » et écrivent un
 manifeste de statut `not_implemented` : la chaîne tourne de bout en bout dès
 la Phase 0.
+
+## Phase 3 sur la machine GPU (WSL + RTX 5080)
+
+L'étape `text` utilise BGE-M3, Qwen3-Embedding-0.6B (comparaison) et
+Qwen3-4B-Instruct-2507, tous gelés. Sur macOS, seule la configuration
+`smoke` (substituts sans modèle) est prévue.
+
+```bash
+uv pip install -e '.[llm]'              # torch CUDA 12.8, transformers, sentence-transformers
+python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+
+# 1. Mesurer d'abord la vitesse et la qualité sur une seule année :
+creditrl text --set 'text.beigebook_years=[2008, 2008]'   # ⚠️ voir la note ci-dessous
+# 2. Puis tout le corpus (les segments déjà traités sont en cache) :
+creditrl text
+```
+
+Note : `text.beigebook_years` ne filtre pas `beigebook.jsonl` ; pour un essai
+partiel, relancer d'abord `creditrl beigebook` avec la même surcharge (tout
+vient du cache HTML, sans réseau).
+
+À vérifier dans `artifacts/manifests/manifest_text.json` après l'essai :
+`share_valid_first_try` (JSON valide du premier coup), `share_failed`
+(> 5 % : revoir la consigne ou `max_new_tokens`), `share_rejected_fidelity`
+(passages inventés), `generator_revision` (version exacte du modèle).
+
+Toute modification de la consigne (`src/creditrl/llm/schema.py`) doit
+s'accompagner d'un changement de `PROMPT_VERSION` : un nouveau cache
+d'extraction est alors créé, l'ancien reste disponible.
 
 ## Configurations
 
